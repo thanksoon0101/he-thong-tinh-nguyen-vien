@@ -52,3 +52,12 @@ test('Email trường (TC01, TC02)', () => {
   assert.equal(r.isSchoolEmail('an@thanglong.edu.vn', 'thanglong.edu.vn'), true);
   assert.equal(r.isSchoolEmail('an@gmail.com', 'thanglong.edu.vn'), false);
 });
+
+test('Ca phải nằm trong thời gian sự kiện', () => {
+  const eStart = new Date('2026-12-26T07:00:00'), eEnd = new Date('2026-12-26T17:00:00');
+  const at = (h) => new Date(`2026-12-26T${h}:00`);
+  assert.equal(r.shiftInsideEvent(eStart, eEnd, at('07:00'), at('11:00')), true);  // trùng giờ bắt đầu sự kiện
+  assert.equal(r.shiftInsideEvent(eStart, eEnd, at('13:00'), at('17:00')), true);  // trùng giờ kết thúc
+  assert.equal(r.shiftInsideEvent(eStart, eEnd, at('06:30'), at('09:00')), false); // bắt đầu trước sự kiện
+  assert.equal(r.shiftInsideEvent(eStart, eEnd, at('16:00'), at('17:30')), false); // kết thúc sau sự kiện
+});

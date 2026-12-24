@@ -71,7 +71,12 @@ function isSchoolEmail(email, domain) {
   return typeof email === 'string' && email.toLowerCase().endsWith('@' + domain.toLowerCase());
 }
 
+// Ca phải nằm trọn trong thời gian của sự kiện (được phép trùng đúng giờ bắt đầu hoặc kết thúc)
+function shiftInsideEvent(eventStart, eventEnd, shiftStart, shiftEnd) {
+  return shiftStart >= eventStart && shiftEnd <= eventEnd && shiftEnd > shiftStart;
+}
+
 module.exports = {
   RULES, hasSeat, overlaps, canCancel, checkInStatus, checkOutStatus,
-  isLocked, applyNoShow, hoursWorked, isSchoolEmail,
+  isLocked, applyNoShow, hoursWorked, isSchoolEmail, shiftInsideEvent,
 };
