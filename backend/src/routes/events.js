@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { requireRole } = require('../middleware/auth');
+const { shiftInsideEvent } = require('../rules');
 
 const router = express.Router();
 
@@ -34,6 +35,48 @@ router.get('/:id', async (req, res) => {
   });
 });
 
+// Ban tổ chức xem tổng hợp từng ca: đăng ký, đã vào, hoàn thành, vắng, tổng giờ
+router.get('/:id/summary', requireRole('organizer', 'admin'), async (req, res) => {
+  const [events] = await db.query('SELECT * FROM events WHERE id = ?', [req.params.id]);
+  const event = events[0];
+  if (!event) return res.status(404).json({ message: 'Không tìm thấy sự kiện' });
+  if (event.organizer_id !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Bạn không phải Ban tổ chức của sự kiện này' });
+  }
+  const [shifts] = await db.query(
+    `SELECT s.id, s.name, s.start_at, s.end_at, s.capacity,
+            SUM(r.status IN ('registered','completed','absent')) AS registered,
+            SUM(a.id IS NOT NULL)                              AS checked_in,
+            SUM(r.status = 'completed')                         AS completed,
+            SUM(r.status = 'absent')                            AS absent,
+            COALESCE(SUM(a.hours), 0)                           AS total_hours
+       FROM shifts s
+       LEFT JOIN registrations r ON r.shift_id = s.id
+       LEFT JOIN attendance a ON a.registration_id = r.id
+      WHERE s.event_id = ?
+      GROUP BY s.id
+      ORDER BY s.start_at`, [event.id]
+  );
+  const rows = shifts.map((s) => ({
+    ...s,
+    registered: Number(s.registered || 0),
+    checked_in: Number(s.checked_in || 0),
+    completed: Number(s.completed || 0),
+    absent: Number(s.absent || 0),
+    total_hours: Number(s.total_hours),
+  }));
+  const total = (k) => rows.reduce((sum, s) => sum + s[k], 0);
+  res.json({
+    event: { id: event.id, name: event.name },
+    shifts: rows,
+    totals: {
+      registered: total('registered'), checked_in: total('checked_in'),
+      completed: total('completed'), absent: total('absent'),
+      total_hours: Math.round(total('total_hours') * 100) / 100,
+    },
+  });
+});
+
 // Ban tổ chức tạo sự kiện
 router.post('/', requireRole('organizer', 'admin'), async (req, res) => {
   const { name, location, description, startAt, endAt } = req.body;
@@ -64,6 +107,9 @@ router.post('/:id/shifts', requireRole('organizer', 'admin'), async (req, res) =
   }
   if (new Date(endAt) <= new Date(startAt)) {
     return res.status(400).json({ message: 'Giờ kết thúc phải sau giờ bắt đầu' });
+  }
+  if (!shiftInsideEvent(new Date(event.start_at), new Date(event.end_at), new Date(startAt), new Date(endAt))) {
+    return res.status(400).json({ message: 'Ca phải nằm trong thời gian diễn ra sự kiện' });
   }
   if (!Number.isInteger(Number(capacity)) || Number(capacity) <= 0) {
     return res.status(400).json({ message: 'Số chỗ phải là số nguyên lớn hơn 0' });
