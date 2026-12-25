@@ -166,4 +166,3 @@ Mã Jira của các user story:
 
 ## Khai báo sử dụng AI
 
-Bộ khung code ban đầu, file schema.sql và test được tạo với sự hỗ trợ của Claude (Anthropic). Nhóm cần ghi phần này vào Phụ lục AI, kèm những gì nhóm đã sửa.
